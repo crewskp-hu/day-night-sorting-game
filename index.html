@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Day, Night, or Both? — 1st Grade Sorting Game</title>
+  <style>
+    :root {
+      --bg: #f6f8fc;
+      --card-bg: #ffffff;
+      --ink: #1e293b;
+      --day-bg: #e0f2fe;
+      --day-border: #0284c7;
+      --night-bg: #1e1b4b;
+      --night-border: #6366f1;
+      --both-bg: #f3e8ff;
+      --both-border: #9333ea;
+      --ok: #16a34a;
+      --try: #d97706;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+      touch-action: manipulation;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 24px;
+      background: #fff;
+      border-bottom: 2px solid #e2e8f0;
+    }
+    h1 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.3rem); }
+    .controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .pill {
+      font-size: 1.15rem;
+      font-weight: 700;
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: #eef2ff;
+      color: #3730a3;
+    }
+    .turn-pill {
+      background: #fef3c7;
+      color: #92400e;
+    }
+    button {
+      font-size: 1.05rem;
+      font-weight: 700;
+      padding: 10px 18px;
+      border-radius: 12px;
+      border: 2px solid #cbd5e1;
+      background: #fff;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    button:hover { background: #f8fafc; }
+    button[aria-pressed="true"] {
+      border-color: #2563eb;
+      background: #eff6ff;
+      color: #1d4ed8;
+    }
+    #feedback {
+      text-align: center;
+      font-size: 1.35rem;
+      font-weight: 700;
+      min-height: 2.2rem;
+      padding: 8px 16px;
+    }
+    .buckets {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      padding: 0 24px 16px;
+    }
+    .bucket {
+      min-height: 250px;
+      border-radius: 22px;
+      border: 4px dashed transparent;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .bucket.over { transform: scale(1.02); box-shadow: 0 10px 24px rgba(0,0,0,0.12); }
+    .bucket[data-cat="day"] { background: var(--day-bg); border-color: var(--day-border); }
+    .bucket[data-cat="night"] { background: var(--night-bg); border-color: var(--night-border); color: #fff; }
+    .bucket[data-cat="both"] { background: var(--both-bg); border-color: var(--both-border); }
+    .bucket-title {
+      font-size: 1.5rem;
+      font-weight: 800;
+      text-align: center;
+      padding-bottom: 6px;
+      border-bottom: 2px solid currentColor;
+      opacity: 0.92;
+    }
+    .bucket-items {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-content: flex-start;
+      flex: 1;
+    }
+    .tray-wrap {
+      padding: 12px 24px 28px;
+      flex: 1;
+    }
+    .tray-label {
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+      color: #475569;
+    }
+    .tray {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 12px;
+    }
+    .card {
+      background: var(--card-bg);
+      color: var(--ink);
+      border: 3px solid #cbd5e1;
+      border-radius: 18px;
+      padding: 14px 12px;
+      text-align: center;
+      cursor: grab;
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.06);
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+    .card:active { cursor: grabbing; }
+    .card.selected { border-color: #2563eb; transform: translateY(-4px); box-shadow: 0 8px 18px rgba(37,99,235,0.25); }
+    .card.placed { padding: 8px 12px; font-size: 0.95rem; cursor: default; }
+    .emoji { font-size: 2.3rem; display: block; line-height: 1.15; }
+    .label { font-size: 1.2rem; font-weight: 800; margin-top: 6px; display: block; }
+    .key-badge {
+      display: none;
+      margin-top: 4px;
+      font-size: 0.85rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: #0f766e;
+    }
+    .show-key .key-badge { display: block; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>☀️ Day, Night, or Both? 🌙</h1>
+    <div class="controls">
+      <span class="pill turn-pill" id="turn">Next Player's Turn</span>
+      <span class="pill" id="score">Sorted: 0 / 14</span>
+      <button id="toggleSound" type="button" aria-pressed="true">Sound: ON</button>
+      <button id="toggleKey" type="button">Answer Key</button>
+      <button id="resetBtn" type="button">Reset Game</button>
+    </div>
+  </header>
+
+  <div id="feedback">Tap or drag a card into a box!</div>
+
+  <section class="buckets">
+    <div class="bucket" data-cat="day">
+      <div class="bucket-title">☀️ Day</div>
+      <div class="bucket-items"></div>
+    </div>
+    <div class="bucket" data-cat="both">
+      <div class="bucket-title">🌗 Both</div>
+      <div class="bucket-items"></div>
+    </div>
+    <div class="bucket" data-cat="night">
+      <div class="bucket-title">🌙 Night</div>
+      <div class="bucket-items"></div>
+    </div>
+  </section>
+
+  <section class="tray-wrap">
+    <div class="tray-label">Cards to Sort</div>
+    <div class="tray" id="tray"></div>
+  </section>
+
+  <script>
+    const CARDS = [
+      { id: "sun", label: "Sun", emoji: "☀️", cat: "day", cue: "The sun shines during the day." },
+      { id: "breakfast", label: "Breakfast", emoji: "🥞", cat: "day", cue: "We usually eat breakfast after waking up." },
+      { id: "recess", label: "Recess", emoji: "🛝", cat: "day", cue: "School recess happens in daylight." },
+      { id: "shadows", label: "Shadows", emoji: "👤", cat: "day", cue: "Outdoor shadows need sunlight." },
+      { id: "lunchbox", label: "Lunchbox", emoji: "🥪", cat: "day", cue: "Kids pack lunchboxes for daytime school." },
+      { id: "moon", label: "Moon", emoji: "🌕", cat: "both", cue: "The moon is in the sky day and night, even if it's faint during the day." },
+      { id: "bedtime", label: "Bedtime", emoji: "🛌", cat: "night", cue: "Kids wear pajamas for bedtime." },
+      { id: "owls", label: "Owls", emoji: "🦉", cat: "night", cue: "Many owls stay awake to hunt at night." },
+      { id: "fireworks", label: "Fireworks", emoji: "🎆", cat: "night", cue: "Fireworks glow best against a dark sky." },
+      { id: "bats", label: "Bats", emoji: "🦇", cat: "night", cue: "Bats usually fly out to find food at night." },
+      { id: "stars", label: "Stars", emoji: "⭐", cat: "night", cue: "We see stars twinkling in the night sky." },
+      { id: "headlights", label: "Cars with Headlights", emoji: "🚗", cat: "both", cue: "Cars are on the road day and night, and use headlights in dark/stormy weather." },
+      { id: "clouds", label: "Clouds", emoji: "☁️", cat: "both", cue: "Clouds float in the sky during both day and night." },
+      { id: "teeth", label: "Brushing Teeth", emoji: "🪥", cat: "both", cue: "We brush our teeth in the morning and at night." }
+    ];
+
+    const tray = document.getElementById("tray");
+    const feedback = document.getElementById("feedback");
+    const scoreEl = document.getElementById("score");
+    const turnEl = document.getElementById("turn");
+    const soundBtn = document.getElementById("toggleSound");
+
+    let selectedId = null;
+    let sortedCount = 0;
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    function playTone(type) {
+      if (!soundEnabled) return;
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+
+      const now = audioCtx.currentTime;
+      const notes = type === "next" ? [523.25, 659.25, 783.99] : [330, 293.66];
+      notes.forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type === "next" ? "triangle" : "sine";
+        osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+
+        gain.gain.setValueAtTime(0.001, now + idx * 0.09);
+        gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.09 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.24);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + idx * 0.09);
+        osc.stop(now + idx * 0.09 + 0.26);
+      });
+    }
+
+    function shuffle(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function render() {
+      sortedCount = 0;
+      selectedId = null;
+      turnEl.textContent = "Next Player's Turn";
+      scoreEl.textContent = `Sorted: 0 / ${CARDS.length}`;
+      feedback.style.color = "var(--ink)";
+      feedback.textContent = "Tap or drag a card into a box!";
+      document.querySelectorAll(".bucket-items").forEach(el => (el.innerHTML = ""));
+      tray.innerHTML = "";
+
+      shuffle(CARDS).forEach(item => {
+        const card = document.createElement("div");
+        card.className = "card";
+        card.draggable = true;
+        card.dataset.id = item.id;
+        card.innerHTML = `
+          <span class="emoji">${item.emoji}</span>
+          <span class="label">${item.label}</span>
+          <span class="key-badge">${item.cat}</span>
+        `;
+        card.addEventListener("click", () => {
+          if (card.classList.contains("placed")) return;
+          document.querySelectorAll(".card.selected").forEach(c => c.classList.remove("selected"));
+          selectedId = item.id;
+          card.classList.add("selected");
+          feedback.style.color = "var(--ink)";
+          feedback.textContent = `Selected "${item.label}" — tap a box!`;
+        });
+        card.addEventListener("dragstart", e => {
+          if (card.classList.contains("placed")) return e.preventDefault();
+          selectedId = item.id;
+          e.dataTransfer.setData("text/plain", item.id);
+        });
+        tray.appendChild(card);
+      });
+    }
+
+    function tryPlace(cardId, cat) {
+      const item = CARDS.find(c => c.id === cardId);
+      const cardEl = document.querySelector(`.card[data-id="${cardId}"]`);
+      if (!item || !cardEl || cardEl.classList.contains("placed")) return;
+
+      if (item.cat === cat) {
+        const target = document.querySelector(`.bucket[data-cat="${cat}"] .bucket-items`);
+        cardEl.classList.remove("selected");
+        cardEl.classList.add("placed");
+        cardEl.draggable = false;
+        target.appendChild(cardEl);
+        sortedCount += 1;
+        scoreEl.textContent = `Sorted: ${sortedCount} / ${CARDS.length}`;
+        feedback.style.color = "var(--ok)";
+        selectedId = null;
+
+        if (sortedCount === CARDS.length) {
+          turnEl.textContent = "All Done!";
+          playTone("next");
+          feedback.textContent = `🎉 Awesome job! All ${CARDS.length} cards are sorted!`;
+        } else {
+          turnEl.textContent = "Next Player's Turn";
+          playTone("next");
+          feedback.textContent = `Nice! ${item.cue} — Next player's turn!`;
+        }
+      } else {
+        playTone("retry");
+        feedback.style.color = "var(--try)";
+        feedback.textContent = `Hmm, not quite for "${item.label}". Try another box!`;
+      }
+    }
+
+    document.querySelectorAll(".bucket").forEach(bucket => {
+      const cat = bucket.dataset.cat;
+      bucket.addEventListener("dragover", e => { e.preventDefault(); bucket.classList.add("over"); });
+      bucket.addEventListener("dragleave", () => bucket.classList.remove("over"));
+      bucket.addEventListener("drop", e => {
+        e.preventDefault();
+        bucket.classList.remove("over");
+        const id = e.dataTransfer.getData("text/plain") || selectedId;
+        if (id) tryPlace(id, cat);
+      });
+      bucket.addEventListener("click", () => {
+        if (selectedId) tryPlace(selectedId, cat);
+      });
+    });
+
+    soundBtn.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      soundBtn.setAttribute("aria-pressed", String(soundEnabled));
+      soundBtn.textContent = soundEnabled ? "Sound: ON" : "Sound: OFF";
+      if (soundEnabled) playTone("next");
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", render);
+
+    document.getElementById("toggleKey").addEventListener("click", () => {
+      document.body.classList.toggle("show-key");
+    });
+
+    render();
+  </script>
+</body>
+</html>
